@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="mk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <title>OmArm робот (5 зглоба + грипер) – 3D симулатор (Three.js)</title>
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div><h1>Роботска рака OmArm (STL)</h1><div class="eyebrow">Симулатор со директна и инверзна кинематика</div></div>
+      <div class="top-actions"><span class="status-dot"></span><span id="loadStatus">Се вчитува моделот...</span><span id="wsStatus" class="pill">API: —</span><button id="resetBtn" class="secondary">Ресетирај</button></div>
+    </header>
+    <main class="layout">
+      <section class="viewport-panel">
+        <div class="viewport-toolbar"><span>3D приказ</span>
+          <div><button id="axesBtn" class="chip active">Оски на зглобови</button><button id="trailBtn" class="chip active">Траг</button><button id="homeCameraBtn" class="chip">Почетен поглед</button><button id="topCameraBtn" class="chip">Горе</button><button id="sideCameraBtn" class="chip">Странично</button></div></div>
+        <div id="viewport"><div id="hud" class="hud"></div><div id="limitWarn" class="limit-warn" style="display:none"></div><div id="legend" class="legend"></div></div>
+        <div class="viewport-footer"><span>Лево копче: ротирање</span><span>Тркало: зумирање</span><span>Десно копче: панорамирање</span><span id="fps"></span></div>
+      </section>
+      <aside class="sidebar">
+      <nav class="tabs" role="tablist" aria-label="Панели">
+        <button class="tab" role="tab" data-tab="joints" aria-selected="true">Зглобови</button>
+        <button class="tab" role="tab" data-tab="ik" aria-selected="false">Инверзна</button>
+        <button class="tab" role="tab" data-tab="data" aria-selected="false">Податоци</button>
+        <button class="tab" role="tab" data-tab="export" aria-selected="false">Експорт</button>
+      </nav>
+
+        <!-- ================= ДИРЕКТНА КИНЕМАТИКА ================= -->
+        <section class="panel" data-tab="joints"><div class="panel-heading"><div><div class="eyebrow">Директна кинематика</div><h2>Контрола на зглобови</h2></div><span class="pill">5 зглоба + грипер</span></div>
+          <div id="jointControls"></div>
+          <div class="button-row"><button id="zeroBtn" class="secondary">Нулта позиција</button><button id="homeBtn" class="secondary">Работна поза</button><button id="animateBtn" class="primary">Демо движење</button></div>
+        </section>
+
+        <section class="panel" data-tab="joints"><div class="eyebrow">Грипер</div><h2>Грипер — паралелни прсти (SG90 + запченици)</h2>
+          <div id="gripperControls"></div>
+        </section>
+
+        <!-- ================= ПРИКАЗ НА ПОДАТОЦИ ================= -->
+        <section class="panel" data-tab="data"><div class="eyebrow">Во реално време</div><h2>Агли и крајна точка (TCP)</h2>
+          <div id="angleTable" class="matrix small"></div>
+          <div class="data-grid"><div><small>X</small><strong id="posX">0.0</strong><em>mm</em></div><div><small>Y</small><strong id="posY">0.0</strong><em>mm</em></div><div><small>Z</small><strong id="posZ">0.0</strong><em>mm</em></div></div>
+          <div class="data-grid rpy"><div><small>ROLL</small><strong id="roll">0.0°</strong></div><div><small>PITCH</small><strong id="pitch">0.0°</strong></div><div><small>YAW</small><strong id="yaw">0.0°</strong></div></div>
+          <details><summary>Хомогена матрица T₀,TCP (4×4)</summary><div id="tmatrix" class="matrix"></div></details>
+        </section>
+
+        <!-- ================= ИНВЕРЗНА КИНЕМАТИКА ================= -->
+        <section class="panel" data-tab="ik"><div class="eyebrow">Инверзна кинематика</div><h2>Инверзна кинематика – Позиција</h2>
+          <div id="ikPos"></div></section>
+
+        <section class="panel" data-tab="ik"><div class="eyebrow">Инверзна кинематика</div><h2>Инверзна кинематика – Ориентација</h2>
+          <div id="ikOri"></div></section>
+
+        <section class="panel" data-tab="ik"><div class="eyebrow">Инверзна кинематика</div><h2>Контроли за инверзна кинематика</h2>
+          <label class="check"><input type="radio" name="ikmode" id="modeFixed"> Фиксирана ориентација (позиција + насока на прстите од Roll/Pitch/Yaw)</label>
+          <label class="check"><input type="radio" name="ikmode" id="modePos" checked> Само позиција (ориентацијата е слободна)</label>
+          <label class="check"><input id="liveIk" type="checkbox" checked> Живо следење додека ги влечам лизгачите</label>
+          <div class="sep"></div>
+          <label class="check"><input id="showPoints" type="checkbox"> Прикажи достижливи точки</label>
+          <label class="check"><input id="showWorkspace" type="checkbox"> Прикажи workspace (работен простор)</label>
+          <div class="button-row"><button id="solveBtn" class="primary">Пресметај</button><button id="resetIkBtn" class="secondary">Ресетирај</button></div>
+          <div class="button-row"><button id="modeMove" class="chip active">Маркер: помести</button><button id="modeRot" class="chip">Маркер: ротирај</button><button id="fromCurrentBtn" class="chip">Од тековната</button></div>
+          <p class="hint">Влечи ги X/Y/Z лизгачите (или топчето во 3D) — IK ги пресметува аглите и ги движи сите зглобови. Зелено = достижно, портокалово = позицијата е достижна но не и насоката, црвено = надвор од работниот простор. Раката има 5 зглоба: во режим „Фиксирана ориентација“ се постигнуваат позицијата и насоката на прстите, а ротацијата околу оската на прстите ја одредува самата конструкција.</p>
+          <label class="speed">Брзина на анимација („Пресметај“): <strong id="speedVal">60</strong>°/s<input id="speed" type="range" min="10" max="240" step="5" value="60"></label>
+          <p id="ikStatus" class="hint">Помести ги X/Y/Z лизгачите или притисни „Пресметај“.</p>
+          <label class="solution-label">Достапни решенија (повеќе конфигурации)<select id="ikSolutions" disabled><option>Нема пресметани решенија</option></select></label>
+          <div class="button-row"><button id="prevSol" class="secondary" disabled>◀ Претходно</button><button id="nextSol" class="secondary" disabled>Следно ▶</button><button id="approxBtn" class="secondary" disabled>Најблиска</button></div>
+          <div id="solTable" class="matrix small"></div>
+        </section>
+
+        <!-- ================= АНАЛИЗА ================= -->
+        <section class="panel" data-tab="data"><div class="eyebrow">Анализа</div><h2>Јакобијан и сингуларности</h2><div id="jacobian" class="matrix"></div>
+          <div class="analysis-row"><span>det(J<sub>задачен</sub> 5×5)</span><strong id="singularity">—</strong></div>
+          <div class="analysis-row"><span>Најмала сингулярна вредност σmin</span><strong id="sigmaMin">—</strong></div>
+          <div class="analysis-row"><span>Број на условеност κ</span><strong id="conditionNumber">—</strong></div>
+          <div class="analysis-row"><span>Состојба</span><strong id="singularityText">—</strong></div>
+          <div id="singTypes" class="hint"></div>
+          <p class="hint">J е 6×5 геометриски Јакобијан во светски координати (5 зглоба): првите три реда = линеарна брзина (mm/rad), долните три = аголна брзина (rad/rad). Бидејќи раката има 5 зглоба, det, σ и κ се пресметуваат на квадратниот 5×5 „задачен“ Јакобијан (позиција + двете ротации што ја менуваат насоката на прстите, ×100 mm). Сингуларност: σmin, κ и геометриски услови (лакот испружен q₃≈0, q₅≈0, центар на зглобот над оската на основата).</p></section>
+
+        <section class="panel" data-tab="data"><div class="eyebrow">Модел</div><h2>Денавит–Хартенберг параметри</h2><div id="dhTable" class="matrix"></div>
+          <p class="hint">Класична конвенција A<sub>i</sub> = Rz(θ<sub>i</sub>)·Tz(d<sub>i</sub>)·Tx(a<sub>i</sub>)·Rx(α<sub>i</sub>), θ<sub>i</sub> = q<sub>i</sub> + офсет. Параметрите се изведени автоматски од измерените оски на STL деловите (заедничка нормала меѓу соседни оски). Раката има офсети (рамото е 23 mm зад оската на основата, подлактицата 15 mm странично), па a и d не се нула. Моделот се споредува автоматски со 3D хиерархијата.</p>
+          <div class="analysis-row"><span>Отстапување DH ↔ 3D сцена</span><strong id="dhCheck">—</strong></div></section>
+
+        <!-- ================= ПОДАТОЦИ / API ================= -->
+        <section class="panel" data-tab="export"><div class="eyebrow">Податоци</div><h2>Експорт, JSON и интеграција</h2>
+          <div class="button-row"><button id="exportBtn" class="secondary">CSV</button><button id="exportJsonBtn" class="secondary">JSON траекторија</button><button id="clearTrajBtn" class="secondary">Исчисти</button></div>
+          <div class="button-row"><button id="copyStateBtn" class="secondary">Копирај состојба JSON</button></div>
+          <div class="file-row"><label>JSON конфигурација (димензии и граници)<input id="cfgFile" type="file" accept=".json,application/json"></label></div>
+          <div class="file-row"><label>Замени STL дел<select id="partSelect"></select><input id="stlFile" type="file" accept=".stl"></label></div>
+          <div id="trajInfo" class="hint">Траекторија: 0 примероци</div>
+          <div class="api-note">REST: <code>GET /api/state</code> · <code>POST /api/joints</code> <code>{"angles":[q1…q5], "gripper":0-100}</code><br><code>POST /api/fk</code> · <code>POST /api/ik</code> <code>{"position":[x,y,z],"rpy":[r,p,y]}</code><br>WebSocket: <code>ws://localhost:3001/ws</code> (<code>joints</code>, <code>target</code>, <code>gripper</code>, <code>state</code>)</div></section>
+      </aside>
+    </main>
+    <footer class="footer">OmArm · 5 зглоба + грипер · Three.js · STL · DH · Forward &amp; Inverse Kinematics · REST + WebSocket</footer>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+  <script type="module" src="/src/ui.js"></script>
+</body>
+</html>

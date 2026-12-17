@@ -8,6 +8,11 @@ The simulator includes forward kinematics (Denavit–Hartenberg), inverse kinema
 the Jacobian and singularities, a workspace that stops motion at its boundary, a moving gripper, trajectory export,
 and a REST + WebSocket API.
 
+### ▶ [Live demo — try the arm in your browser](https://stefanief2004.github.io/Robotic-arm-3d-simulator/)
+
+The live demo runs entirely in the browser (no installation). The REST/WebSocket API is available only when the
+project is run locally with `npm start`.
+
 > The user interface and the detailed project notes (`CALIBRATION-GUIDE-MK.md`, `SPECIFICATION-CHECKLIST-MK.md`)
 > are in Macedonian. UI labels are quoted below in Macedonian with their English meaning.
 
@@ -40,11 +45,12 @@ and a REST + WebSocket API.
 9. [Configuration](#configuration)
 10. [REST and WebSocket API](#rest-and-websocket-api)
 11. [Tests and checks](#tests-and-checks)
-12. [Project structure](#project-structure)
-13. [Screenshot index](#screenshot-index)
-14. [Measuring the STL parts](#measuring-the-stl-parts)
-15. [Technologies](#technologies)
-16. [STL model copyright](#stl-model-copyright)
+12. [Live demo on GitHub Pages](#live-demo-on-github-pages)
+13. [Project structure](#project-structure)
+14. [Screenshot index](#screenshot-index)
+15. [Measuring the STL parts](#measuring-the-stl-parts)
+16. [Technologies](#technologies)
+17. [STL model copyright](#stl-model-copyright)
 
 ---
 
@@ -108,7 +114,8 @@ The API port can be changed with the `API_PORT` variable (for example `API_PORT=
 The window has three areas:
 
 * **Top bar** — project title, load status ("12 STL датотеки вчитани (15 делови)" = 12 STL files loaded, 15 parts),
-  API badge ("API: WS ●" when the WebSocket is connected, "API: REST" otherwise) and the reset button ("Ресетирај").
+  API badge ("API: WS ●" when the WebSocket is connected, "API: REST" when only REST works,
+  "Без API (само прелистувач)" when there is no server, as on the live demo) and the reset button ("Ресетирај").
 * **3D view ("3D приказ")** — the arm on a grid floor. Mouse: left button rotates, wheel zooms, right button pans.
   Toolbar buttons: "Оски на зглобови" (joint axes), "Траг" (TCP trail), "Почетен поглед" (default view),
   "Горе" (top view), "Странично" (side view). The box in the top-left corner (HUD) always shows the TCP position
@@ -488,7 +495,21 @@ configuration; DH = 3D hierarchy; FK in the zero pose; RPY ↔ matrix; Jacobian 
 IK on random reachable poses; multiple IK solutions; unreachable target; continuous live IK; singularity; workspace;
 gripper (width, monotonic opening, symmetry, link lengths); floor collision and stopping at the boundary.
 
-GitHub Actions (`.github/workflows/ci.yml`) runs the tests, the checks and the build on every push.
+GitHub Actions (`.github/workflows/deploy.yml`) runs the tests, builds the app and publishes it to GitHub Pages on
+every push to `main` (see [Live demo on GitHub Pages](#live-demo-on-github-pages)).
+
+---
+
+## Live demo on GitHub Pages
+
+The app is published at **https://stefanief2004.github.io/Robotic-arm-3d-simulator/**.
+
+* `.github/workflows/deploy.yml` installs the dependencies, runs the tests, builds with Vite and deploys `dist/`.
+* `vite.config.js` uses `base: './'`, so the scripts and the STL files load correctly from the
+  `/Robotic-arm-3d-simulator/` sub-path.
+* On GitHub Pages there is no API server. The simulator detects this and shows "Без API (само прелистувач)"
+  (*no API, browser only*) in the top bar; every other feature works the same.
+* One-time setup: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 
 ---
 
@@ -515,6 +536,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the tests, the checks and the b
 ├── tests/kinematics.test.mjs
 ├── scripts/validate-project.mjs
 ├── tools/stl-measure/            # Python scripts that measure the STL parts
+├── .github/workflows/deploy.yml   # tests + build + deploy to GitHub Pages
 ├── docs/images/                  # the 13 screenshots used in this README
 ├── CALIBRATION-GUIDE-MK.md       # measurements, assumptions and calibration (Macedonian)
 └── SPECIFICATION-CHECKLIST-MK.md # requirement-by-requirement checklist (Macedonian)

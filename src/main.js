@@ -423,8 +423,18 @@ const stateJSON = () => { const fk = M().fk(q); return { angles: q.map(a => a * 
 
 /* ============================== API: REST + WebSocket ============================== */
 let ws = null, wsOpen = false, syncTimer = null;
+// API серверот е опционален: на GitHub Pages (или „npm run dev“) симулаторот работи сам во прелистувачот.
+let apiOnline = false;
+async function probeApi() {
+  try {
+    const r = await fetch('/api/health', { cache: 'no-store' });
+    const d = r.ok && (r.headers.get('content-type') || '').includes('json') ? await r.json() : null;
+    if (d?.status === 'ok') { if (!apiOnline) { apiOnline = true; $('wsStatus').textContent = 'API: REST'; if (d.websocket) connectWS(); } return; }
+  } catch { /* нема сервер */ }
+  apiOnline = false; $('wsStatus').textContent = 'Без API (само прелистувач)'; $('wsStatus').title = 'Симулаторот работи целосно во прелистувачот. За REST/WebSocket пушти „npm start“ локално.';
+}
 function scheduleSync() {                       // ограничено на ~10 Hz (перформанси)
-  if (syncTimer) return;
+  if (syncTimer || !apiOnline) return;
   syncTimer = setTimeout(() => { syncTimer = null; const s = stateJSON();
     if (wsOpen) ws.send(JSON.stringify({ type: 'state', ...s }));
     else fetch('/api/state', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(s) }).catch(() => {}); }, 100);
@@ -445,13 +455,13 @@ function connectWS() {
     ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
     ws.onopen = () => { wsOpen = true; $('wsStatus').textContent = 'API: WS ●'; };
     ws.onmessage = e => { try { handleRemote(JSON.parse(e.data)); } catch { /* игнорирај */ } };
-    ws.onclose = () => { wsOpen = false; $('wsStatus').textContent = 'API: REST'; setTimeout(connectWS, 3000); };
+    ws.onclose = () => { wsOpen = false; ws = null; if (apiOnline) { $('wsStatus').textContent = 'API: REST'; setTimeout(connectWS, 3000); } };
     ws.onerror = () => ws.close();
   } catch { /* WS недостапен */ }
 }
 let lastCmd = 0;                                // резервен REST polling кога WS не е врзан
 setInterval(async () => {
-  if (wsOpen) return;
+  if (wsOpen || !apiOnline) return;
   try { const d = await (await fetch('/api/command')).json();
     if (d.updatedAt > lastCmd) { lastCmd = d.updatedAt; if (d.angles?.length >= N()) handleRemote({ type: 'joints', angles: d.angles }); if (d.gripper != null) handleRemote({ type: 'gripper', value: d.gripper }); } } catch { /* API не работи */ }
 }, 400);
@@ -505,7 +515,7 @@ $('stlFile').addEventListener('change', async e => {
 $('legend').innerHTML = '<span class="dot" style="background:#4bd49a"></span> достижна &nbsp; <span class="dot" style="background:#f2a33a"></span> само позицијата &nbsp; <span class="dot" style="background:#ff4d6d"></span> недостижна &nbsp; <span class="dot" style="background:#56d6d0"></span> траг на TCP';
 
 /* ============================== СТАРТ ============================== */
-buildJointControls(); buildGripperControls(); buildIkControls(); fillPartSelect(); updateOriInputsState(); homeCamera(); resize(); connectWS();
+buildJointControls(); buildGripperControls(); buildIkControls(); fillPartSelect(); updateOriInputsState(); homeCamera(); resize(); probeApi(); setInterval(() => { if (!apiOnline) probeApi(); }, 15000);
 robot.load((n, total) => { $('loadStatus').textContent = `Се вчитуваат STL делови ${n}/${total}...`; })
   .then(() => { $('loadStatus').textContent = `${robot.files().length} STL датотеки вчитани (${Object.keys(robot.meshes).length} делови)`; $('loadStatus').previousElementSibling.style.background = '#4bd49a'; robot.setAxesVisible(true); setGripper(0); setQ(q); showTarget(readTarget(), true); window.__ready = true; })
   .catch(err => { $('loadStatus').textContent = 'Грешка при вчитување STL'; setStatus('Не може да се вчита STL: ' + err.message); console.error(err); });
